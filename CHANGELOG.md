@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `GetLicenseAsync` and `CreateLicenseAsync` threw `JsonException` ("'<' is an invalid start of a value") on every license: `GET /api/license` answers with a signed XML document, which the SDK read as JSON. The document is now read into `License`.
+- Exception messages and log lines no longer carry a request's query string, which could hold a receipt code or a buyer's email.
 
 ### Added
 

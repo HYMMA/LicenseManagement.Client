@@ -49,6 +49,19 @@ public class ProblemDetailsTests
     }
 
     [Fact]
+    public async Task A_failure_names_the_endpoint_without_the_receipt_code_or_email_in_its_query()
+    {
+        var client = CreateClient(_ => new HttpResponseMessage(HttpStatusCode.InternalServerError));
+
+        var byCode = await Assert.ThrowsAsync<LicenseManagementException>(() => client.GetComputersAsync("SECRET-CODE"));
+        var byEmail = await Assert.ThrowsAsync<LicenseManagementException>(() => client.GetReceiptsAsync("ada@example.test", "PRD_1"));
+
+        Assert.Contains("/computer/all", byCode.Message);
+        Assert.DoesNotContain("SECRET-CODE", byCode.ToString());
+        Assert.DoesNotContain("ada", byEmail.ToString());
+    }
+
+    [Fact]
     public async Task Failure_With_Correlation_Id_Header_Surfaces_On_Exception()
     {
         var client = CreateClient(_ =>

@@ -127,9 +127,9 @@ public sealed class LicenseManagementClient : ILicenseManagementClient
     {
         var existingReceipt = await GetReceiptAsync(code, cancellationToken).ConfigureAwait(false)
             ?? throw new LicenseManagementException(
-                $"Receipt not found with code '{code}'",
+                "No receipt exists with this code",
                 HttpStatusCode.NotFound,
-                $"No receipt exists with code: {code}");
+                "No receipt exists with this code");
 
         if (string.IsNullOrEmpty(existingReceipt.Id))
         {
@@ -512,7 +512,8 @@ public sealed class LicenseManagementClient : ILicenseManagementClient
 
         var content = await ReadAsStringAsync(response, cancellationToken).ConfigureAwait(false);
         var method = response.RequestMessage?.Method?.Method ?? "?";
-        var requestUri = response.RequestMessage?.RequestUri?.ToString() ?? "?";
+        // Without the query: it can hold a receipt code or a buyer's email, and this ends up in logs.
+        var requestUri = response.RequestMessage?.RequestUri?.GetLeftPart(UriPartial.Path) ?? "?";
         var correlationId = response.Headers.TryGetValues("X-Correlation-Id", out var ids)
             ? ids.FirstOrDefault()
             : null;
