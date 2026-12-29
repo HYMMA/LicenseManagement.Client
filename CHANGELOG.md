@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-29
+
+### Fixed
+
+- `GetLicenseAsync` and `CreateLicenseAsync` threw `JsonException` ("'<' is an invalid start of a value") on every license: `GET /api/license` answers with a signed XML document, which the SDK read as JSON. The document is now read into `License`.
+- Exception messages and log lines no longer carry a request's query string, which could hold a receipt code or a buyer's email.
+
+### Added
+
+- `License.SignedXml`: the signed document as the server sent it, to hand to a computer without internet access as its license file.
+
 ## [1.3.0] - 2026-05-15
 
 Addresses findings from `docs/AUDIT-2026-05-14.md` after the companion server-side fixes in

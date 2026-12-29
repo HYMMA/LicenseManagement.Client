@@ -127,9 +127,9 @@ public sealed class LicenseManagementClient : ILicenseManagementClient
     {
         var existingReceipt = await GetReceiptAsync(code, cancellationToken).ConfigureAwait(false)
             ?? throw new LicenseManagementException(
-                $"Receipt not found with code '{code}'",
+                "No receipt exists with this code",
                 HttpStatusCode.NotFound,
-                $"No receipt exists with code: {code}");
+                "No receipt exists with this code");
 
         if (string.IsNullOrEmpty(existingReceipt.Id))
         {
@@ -423,7 +423,7 @@ public sealed class LicenseManagementClient : ILicenseManagementClient
         if (response.StatusCode == HttpStatusCode.NoContent || response.Content.Headers.ContentLength == 0)
             return default;
 
-        return await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken).ConfigureAwait(false);
+        return await ReadBodyAsync<T>(response, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -449,11 +449,35 @@ public sealed class LicenseManagementClient : ILicenseManagementClient
                 responseContent: null);
         }
 
-        var result = await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken).ConfigureAwait(false);
+        var result = await ReadBodyAsync<T>(response, cancellationToken).ConfigureAwait(false);
         return result ?? throw new LicenseManagementException(
             $"Server returned a null body for {context}",
             response.StatusCode,
             responseContent: null);
+    }
+
+    /// <summary>
+    /// The body as <typeparamref name="T"/>: JSON, except a license, which the server answers as a signed XML document.
+    /// </summary>
+    private static async Task<T?> ReadBodyAsync<T>(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (typeof(T) != typeof(License))
+            return await response.Content.ReadFromJsonAsync<T>(JsonOptions, cancellationToken).ConfigureAwait(false);
+
+        var body = await ReadAsStringAsync(response, cancellationToken).ConfigureAwait(false);
+        var text = body.TrimStart('\uFEFF', ' ', '\r', '\n', '\t');
+        if (text.Length == 0)
+            return default;
+        if (text[0] != '<')
+            return JsonSerializer.Deserialize<T>(text, JsonOptions);
+        try
+        {
+            return (T)(object)SignedLicenseXml.Parse(text);
+        }
+        catch (FormatException e)
+        {
+            throw new LicenseManagementException(e.Message, response.StatusCode, e, body);
+        }
     }
 
     private static async Task<string> ReadAsStringAsync(HttpResponseMessage response, CancellationToken cancellationToken)
@@ -488,7 +512,8 @@ public sealed class LicenseManagementClient : ILicenseManagementClient
 
         var content = await ReadAsStringAsync(response, cancellationToken).ConfigureAwait(false);
         var method = response.RequestMessage?.Method?.Method ?? "?";
-        var requestUri = response.RequestMessage?.RequestUri?.ToString() ?? "?";
+        // Without the query: it can hold a receipt code or a buyer's email, and this ends up in logs.
+        var requestUri = response.RequestMessage?.RequestUri?.GetLeftPart(UriPartial.Path) ?? "?";
         var correlationId = response.Headers.TryGetValues("X-Correlation-Id", out var ids)
             ? ids.FirstOrDefault()
             : null;

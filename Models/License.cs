@@ -41,6 +41,13 @@ public sealed class License
     public Dictionary<string, string>? Metadata { get; set; }
 
     /// <summary>
+    /// The signed license document exactly as the server sent it: the license file a computer without internet access
+    /// installs. Changing one character breaks its signature. Null when the server did not answer with a document.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? SignedXml { get; set; }
+
+    /// <summary>
     /// Whether this is a paid license (has receipt) or trial license.
     /// </summary>
     public bool IsTrial => Receipt == null;
