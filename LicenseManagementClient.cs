@@ -71,6 +71,40 @@ public sealed class LicenseManagementClient : ILicenseManagementClient
     }
 
     /// <inheritdoc />
+    public async Task<string> GetSignedLicenseAsync(string productId, string computerId, SignedLicenseFormat format, int? validDays = null, CancellationToken cancellationToken = default)
+    {
+        var name = format switch
+        {
+            SignedLicenseFormat.Xml => "xml",
+            SignedLicenseFormat.Jws => "jws",
+            SignedLicenseFormat.Es256 => "es256",
+            SignedLicenseFormat.EdDsa => "eddsa",
+            _ => throw new ArgumentOutOfRangeException(nameof(format), format, "Unknown license format.")
+        };
+        if (validDays < 1)
+            throw new ArgumentOutOfRangeException(nameof(validDays), validDays, "A license file is valid for at least one day.");
+
+        var url = $"license?product={Escape(productId)}&computer={Escape(computerId)}&format={name}";
+        if (validDays is { } days)
+            url += $"&validDays={days.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+
+        using var response = await _httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
+        await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+        var file = await ReadAsStringAsync(response, cancellationToken).ConfigureAwait(false);
+
+        // A server that does not know the format answers with XML, which software that reads a JWS refuses.
+        if (!(format == SignedLicenseFormat.Xml ? IsLicenseXml(file) : IsCompactJws(file)))
+        {
+            throw new LicenseManagementException(
+                $"The server did not return a license in the {name} format for GET license",
+                response.StatusCode,
+                file);
+        }
+
+        return file;
+    }
+
+    /// <inheritdoc />
     public Task<License> CreateLicenseAsync(CreateLicenseRequest request, CancellationToken cancellationToken = default)
         => CreateLicenseAsync(request, idempotencyKey: null, cancellationToken);
 
@@ -479,6 +513,24 @@ public sealed class LicenseManagementClient : ILicenseManagementClient
             throw new LicenseManagementException(e.Message, response.StatusCode, e, body);
         }
     }
+
+    private static bool IsLicenseXml(string text)
+    {
+        try
+        {
+            SignedLicenseXml.Parse(text);
+            return true;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>Three base64url parts, none empty, separated by dots.</summary>
+    private static bool IsCompactJws(string text) =>
+        text.Split('.') is { Length: 3 } parts
+        && parts.All(part => part.Length > 0 && part.All(c => c is >= 'A' and <= 'Z' or >= 'a' and <= 'z' or >= '0' and <= '9' or '-' or '_'));
 
     private static async Task<string> ReadAsStringAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {

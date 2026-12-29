@@ -75,6 +75,7 @@ public class LicenseService
 | Method | Description |
 |--------|-------------|
 | `GetLicenseAsync(productId, computerId)` | Get a license by product and computer |
+| `GetSignedLicenseAsync(productId, computerId, format, validDays?)` | Get the signed license file as XML or JWS, for a computer without internet access |
 | `CreateLicenseAsync(request)` | Create a new trial license |
 | `UpdateLicenseAsync(request)` | Update a license (attach/detach receipt code) |
 

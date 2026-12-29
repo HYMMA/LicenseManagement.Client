@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - Unreleased
+
+### Added
+
+- `GetSignedLicenseAsync`: a computer's signed license file, exactly as the server signed it, in the format its software reads (`SignedLicenseFormat`: `Xml`, `Jws`, `Es256` or `EdDsa`). `License.SignedXml` is XML only, which software that verifies a JWS refuses. `validDays` is optional; without it the server decides.
+
+### Changed
+
+- `ILicenseManagementClient` has a new member, `GetSignedLicenseAsync`. Code that calls the interface is not affected; a class of your own that implements it (a test double or a decorator) has to add the method.
+
 ## [1.3.1] - 2026-12-29
 
 ### Fixed

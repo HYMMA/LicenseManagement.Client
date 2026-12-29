@@ -34,6 +34,18 @@ public interface ILicenseManagementClient
     Task<License?> GetLicenseAsync(string productId, string computerId, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Gets a computer's signed license file in the format its software reads, to hand to a computer without internet access.
+    /// </summary>
+    /// <param name="productId">The product ID (ULID with PRD_ prefix).</param>
+    /// <param name="computerId">The computer ID (ULID with PC_ prefix).</param>
+    /// <param name="format">The format to sign the license in.</param>
+    /// <param name="validDays">How many days the file works; the product's policy can shorten it. Null leaves it to the server.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The file's text exactly as the server signed it. Save it unchanged: the signature covers it.</returns>
+    /// <exception cref="Exceptions.LicenseManagementException">Thrown when the API returns a non-success status (including 404), or anything but a license in <paramref name="format"/>.</exception>
+    Task<string> GetSignedLicenseAsync(string productId, string computerId, SignedLicenseFormat format, int? validDays = null, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Creates a new trial license.
     /// </summary>
     /// <param name="request">The license creation request.</param>
